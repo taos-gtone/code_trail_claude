@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <extension
+         point="org.eclipse.ui.views">
+      <category
+            id="com.taos.codetrail.category"
+            name="Code Analysis">
+      </category>
+      <view
+            id="com.taos.codetrail.views.CodeTrailView"
+            name="Code Trail"
+            category="com.taos.codetrail.category"
+            class="com.taos.codetrail.views.CodeTrailView">
+      </view>
+   </extension>
+</plugin>
