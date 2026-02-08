@@ -188,7 +188,9 @@ public class CodeTrailView extends ViewPart {
 
 		// ProgressBar
 		progressBar = new ProgressBar(controlComposite, SWT.SMOOTH);
-		progressBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		GridData progressBarData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		progressBarData.minimumWidth = 400;
+		progressBar.setLayoutData(progressBarData);
 		progressBar.setMaximum(100);
 		progressBar.setSelection(0);
 

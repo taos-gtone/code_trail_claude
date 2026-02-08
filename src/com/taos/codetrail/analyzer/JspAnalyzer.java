@@ -237,10 +237,12 @@ public class JspAnalyzer {
 								lineBuffer = new StringBuilder();
 								lines = new ArrayList<>();
 								lineNumbers = new ArrayList<>();
+								System.out.println("[GridLink Debug] 새 객체 시작 (라인 " + lineNumber + ")");
 							}
 							braceDepth++;
 						} else if (c == '}') {
 							braceDepth--;
+							System.out.println("[GridLink Debug] 중괄호 닫힘 (라인 " + lineNumber + ", braceDepth=" + braceDepth + ")");
 							if (braceDepth == 0 && inObject) {
 								// 현재 라인도 추가
 								if (!lines.contains(line)) {
@@ -249,15 +251,19 @@ public class JspAnalyzer {
 								}
 								lineBuffer.append(line);
 								String objectContent = lineBuffer.toString();
+								System.out.println("[GridLink Debug] 객체 종료 (라인 " + startLineNumber + "-" + lineNumber + ")");
 
 								// dataField가 있는 객체만 처리
 								if (objectContent.contains("dataField")) {
 									// 디버깅 로그
 									System.out.println("[GridLink Debug] dataField 객체 발견 (라인 " + startLineNumber + "-" + lineNumber + ")");
+									System.out.println("[GridLink Debug]   - 객체 내용: " + objectContent);
 
-									// cssClass, caption 체크
-									if (objectContent.contains("cssClass") &&
-									    (objectContent.contains("\"link\"") || objectContent.contains("'link'"))) {
+									// cssClass 체크 (정규식으로 정확하게 체크)
+									Pattern cssLinkPattern = Pattern.compile("cssClass\\s*:\\s*['\"]link['\"]");
+									Matcher cssLinkMatcher = cssLinkPattern.matcher(objectContent);
+
+									if (cssLinkMatcher.find()) {
 										String dataField = extractAttribute(objectContent, "dataField");
 										String caption = extractAttribute(objectContent, "caption");
 
@@ -315,7 +321,15 @@ public class JspAnalyzer {
 
 	// 속성 값 추출 (dataField, caption 등)
 	private String extractAttribute(String content, String attrName) {
-		// attrName:'value' 또는 attrName: "value" 또는 attrName:"value"
+		// 1. msgel.getMsg 패턴 체크: caption:'${msgel.getMsg("코드","실제텍스트")}'
+		// 두 번째 파라미터인 "실제텍스트"를 추출
+		Pattern msgPattern = Pattern.compile(attrName + "\\s*:\\s*['\"]\\$\\{msgel\\.getMsg\\([^,]+,\\s*['\"]([^'\"]+)['\"]");
+		Matcher msgMatcher = msgPattern.matcher(content);
+		if (msgMatcher.find()) {
+			return msgMatcher.group(1);
+		}
+
+		// 2. 일반 문자열 패턴: attrName:'value' 또는 attrName: "value"
 		Pattern pattern = Pattern.compile(attrName + "\\s*:\\s*['\"]([^'\"]+)['\"]");
 		Matcher matcher = pattern.matcher(content);
 		if (matcher.find()) {
