@@ -6,6 +6,7 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Stack;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -197,16 +198,13 @@ public class JspAnalyzer {
 		try (BufferedReader reader = new BufferedReader(new FileReader(jspFile))) {
 			String line;
 			int lineNumber = 0;
-			StringBuilder lineBuffer = new StringBuilder();
-			List<String> lines = new ArrayList<>();
-			List<Integer> lineNumbers = new ArrayList<>();
-			int startLineNumber = 0;
-			int braceDepth = 0;
-			boolean inObject = false;
 
 			// 여러 라인에 걸친 문자열 추적
 			boolean inString = false;
 			char stringChar = '\0';
+
+			// 스택 기반 객체 추적 (모든 깊이의 객체를 감지)
+			java.util.Stack<ObjectTracker> objectStack = new java.util.Stack<>();
 
 			while ((line = reader.readLine()) != null) {
 				lineNumber++;
@@ -230,34 +228,31 @@ public class JspAnalyzer {
 					// 문자열 내부가 아닐 때만 중괄호 추적
 					if (!inString) {
 						if (c == '{') {
-							if (braceDepth == 0) {
-								// 새 객체 시작
-								inObject = true;
-								startLineNumber = lineNumber;
-								lineBuffer = new StringBuilder();
-								lines = new ArrayList<>();
-								lineNumbers = new ArrayList<>();
-								System.out.println("[GridLink Debug] 새 객체 시작 (라인 " + lineNumber + ")");
-							}
-							braceDepth++;
+							// 새 객체 시작 (모든 깊이에서)
+							ObjectTracker tracker = new ObjectTracker();
+							tracker.startLineNumber = lineNumber;
+							tracker.lineBuffer = new StringBuilder();
+							tracker.lines = new ArrayList<>();
+							tracker.lineNumbers = new ArrayList<>();
+							objectStack.push(tracker);
+							System.out.println("[GridLink Debug] 객체 시작 (라인 " + lineNumber + ", 깊이=" + objectStack.size() + ")");
 						} else if (c == '}') {
-							braceDepth--;
-							System.out.println("[GridLink Debug] 중괄호 닫힘 (라인 " + lineNumber + ", braceDepth=" + braceDepth + ")");
-							if (braceDepth == 0 && inObject) {
+							// 객체 종료 (모든 깊이에서)
+							if (!objectStack.isEmpty()) {
+								ObjectTracker tracker = objectStack.pop();
 								// 현재 라인도 추가
-								if (!lines.contains(line)) {
-									lines.add(line);
-									lineNumbers.add(lineNumber);
+								if (!tracker.lines.contains(line)) {
+									tracker.lines.add(line);
+									tracker.lineNumbers.add(lineNumber);
 								}
-								lineBuffer.append(line);
-								String objectContent = lineBuffer.toString();
-								System.out.println("[GridLink Debug] 객체 종료 (라인 " + startLineNumber + "-" + lineNumber + ")");
+								tracker.lineBuffer.append(line);
+								String objectContent = tracker.lineBuffer.toString();
+
+								System.out.println("[GridLink Debug] 객체 종료 (라인 " + tracker.startLineNumber + "-" + lineNumber + ", 깊이=" + (objectStack.size() + 1) + ")");
 
 								// dataField가 있는 객체만 처리
 								if (objectContent.contains("dataField")) {
-									// 디버깅 로그
-									System.out.println("[GridLink Debug] dataField 객체 발견 (라인 " + startLineNumber + "-" + lineNumber + ")");
-									System.out.println("[GridLink Debug]   - 객체 내용: " + objectContent);
+									System.out.println("[GridLink Debug] dataField 객체 발견 (라인 " + tracker.startLineNumber + "-" + lineNumber + ")");
 
 									// cssClass 체크 (정규식으로 정확하게 체크)
 									Pattern cssLinkPattern = Pattern.compile("cssClass\\s*:\\s*['\"]link['\"]");
@@ -272,29 +267,39 @@ public class JspAnalyzer {
 										System.out.println("[GridLink Debug]   - caption: " + caption);
 
 										if (dataField != null && !dataField.isEmpty()) {
-											// dataField가 있는 라인 번호 찾기
-											int dataFieldLine = findLineWithAttribute(lines, lineNumbers, "dataField");
-											gridLinks.add(new GridLinkInfo(dataField, caption != null ? caption : "", dataFieldLine));
-											System.out.println("[GridLink Debug]   -> GridLinkInfo 추가됨!");
+											// 중복 체크: 이미 같은 dataField가 있으면 추가하지 않음
+											boolean isDuplicate = false;
+											for (GridLinkInfo existing : gridLinks) {
+												if (existing.getDataField().equals(dataField)) {
+													isDuplicate = true;
+													System.out.println("[GridLink Debug]   -> 중복 dataField (건너뜀): " + dataField);
+													break;
+												}
+											}
+
+											if (!isDuplicate) {
+												// dataField가 있는 라인 번호 찾기
+												int dataFieldLine = findLineWithAttribute(tracker.lines, tracker.lineNumbers, "dataField");
+												gridLinks.add(new GridLinkInfo(dataField, caption != null ? caption : "", dataFieldLine));
+												System.out.println("[GridLink Debug]   -> GridLinkInfo 추가됨!");
+											}
 										} else {
 											System.out.println("[GridLink Debug]   -> dataField가 null 또는 empty (건너뜀)");
 										}
 									} else {
 										System.out.println("[GridLink Debug]   - cssClass:link 없음 (건너뜀)");
 									}
-								} else {
-									System.out.println("[GridLink Debug]   - dataField 없는 일반 객체 (건너뜀)");
 								}
-								inObject = false;
 							}
 						}
 					}
 				}
 
-				if (inObject && braceDepth > 0) {
-					lines.add(line);
-					lineNumbers.add(lineNumber);
-					lineBuffer.append(line).append(" ");
+				// 모든 활성 객체에 현재 라인 추가
+				for (ObjectTracker tracker : objectStack) {
+					tracker.lines.add(line);
+					tracker.lineNumbers.add(lineNumber);
+					tracker.lineBuffer.append(line).append(" ");
 				}
 			}
 
@@ -304,6 +309,14 @@ public class JspAnalyzer {
 			e.printStackTrace();
 		}
 		return gridLinks;
+	}
+
+	// 객체 추적을 위한 내부 클래스
+	private static class ObjectTracker {
+		int startLineNumber;
+		StringBuilder lineBuffer;
+		List<String> lines;
+		List<Integer> lineNumbers;
 	}
 
 	// 특정 속성이 있는 라인 번호 찾기
