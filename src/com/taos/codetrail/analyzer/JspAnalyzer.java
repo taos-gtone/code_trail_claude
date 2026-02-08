@@ -13,7 +13,7 @@ import com.taos.codetrail.model.ButtonInfo;
 import com.taos.codetrail.model.GridLinkInfo;
 
 public class JspAnalyzer {
-
+//
 	// 버튼 패턴
 	// ${btnel.getButton(..., function:"함수명", ...)}
 	// <AMLTag:buttonAuth ... function="함수명" .../>

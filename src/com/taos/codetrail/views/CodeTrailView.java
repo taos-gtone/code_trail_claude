@@ -70,7 +70,7 @@ import com.taos.codetrail.model.TrailNode.NodeType;
 import com.taos.codetrail.ui.TrailTreeContentProvider;
 
 public class CodeTrailView extends ViewPart {
-
+//
 	private static final String PREF_JSP_DIR = "codetrail.jspDir";
 	private static final String PREF_JAVA_DIR = "codetrail.javaDir";
 	private static final String PREF_IBATIS_DIR = "codetrail.ibatisDir";
